@@ -444,8 +444,15 @@ function startAutoSchedule() {
     const slots = endTime === '21:30' ? extendedTimeSlots : timeSlots;
     const players = getCurrentPlayers();
     const currentSchedule = getCurrentSchedule();
+    const lockedCells = new Set();
     Object.keys(currentSchedule).forEach(key => {
-        if (!key.includes('_locked')) {
+        if (key.includes('_locked')) {
+            const cellKey = key.replace('_locked', '');
+            lockedCells.add(cellKey);
+        }
+    });
+    Object.keys(currentSchedule).forEach(key => {
+        if (!key.includes('_locked') && !lockedCells.has(key)) {
             delete currentSchedule[key];
         }
     });
@@ -477,7 +484,8 @@ function autoFillPartialSlots(slot, allPlayers) {
             const availablePlayers = allPlayers.filter(p => {
                 if (playersInCourt.includes(p.id)) return false;
                 const cellKey = `${p.id}-${slot}`;
-                if (currentSchedule[cellKey]) return false;
+                const lockedKey = `${p.id}_locked-${slot}`;
+                if (currentSchedule[cellKey] || currentSchedule[lockedKey]) return false;
                 return true;
             });
             const playerStats = getPlayerStats(slot);
