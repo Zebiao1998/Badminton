@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Badminton Court Scheduling System</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="calendarPage" class="page active">
+        <div class="mobile-container">
+            <h1>Court Scheduling</h1>
+            <div class="calendar-container">
+                <div class="calendar-header">
+                    <button id="prevMonth" class="nav-btn">&lt;</button>
+                    <div id="currentMonth"></div>
+                    <button id="nextMonth" class="nav-btn">&gt;</button>
+                </div>
+                <div id="calendarGrid" class="calendar-grid"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="playerPage" class="page">
+        <div class="mobile-container">
+            <div class="page-header">
+                <button class="back-btn" onclick="showCalendarPage()">Back</button>
+                <h2>Players</h2>
+                <div class="date-display" id="selectedDate"></div>
+            </div>
+            
+            <div class="player-controls">
+                <button id="addPlayerBtn" class="primary-btn">Add Player</button>
+                <button id="clearAllPlayersBtn" class="warning-btn">Clear All</button>
+            </div>
+
+            <div class="player-list" id="playerList"></div>
+
+            <div class="navigation-bar">
+                <button onclick="goToSchedulePage()" class="nav-button">Go to Schedule</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="schedulePage" class="page">
+        <div class="mobile-container">
+            <div class="page-header">
+                <button class="back-btn" onclick="showPlayerPage()">Back</button>
+                <h2>Schedule</h2>
+                <select id="endTimeSelect" class="time-select">
+                    <option value="21:00">End 21:00</option>
+                    <option value="21:30">End 21:30</option>
+                </select>
+            </div>
+
+            <div class="schedule-controls">
+                <button id="startBtn" class="primary-btn">Start</button>
+                <button id="clearBtn" class="clear-all-btn">Clear All</button>
+                <span id="playerCount" class="player-count"></span>
+            </div>
+
+            <div class="schedule-wrapper">
+                <table id="scheduleTable" class="schedule-table">
+                    <thead>
+                        <tr id="scheduleHeader"></tr>
+                    </thead>
+                    <tbody id="scheduleBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="playerModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">Add Player</h3>
+                <button class="close-btn" onclick="closePlayerModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Name</label>
+                    <input type="text" id="playerName" placeholder="Enter name">
+                </div>
+                <div class="form-group">
+                    <label>Level</label>
+                    <select id="playerLevel">
+                        <option value="low">Beginner</option>
+                        <option value="medium">Intermediate</option>
+                        <option value="high">Advanced</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Gender</label>
+                    <select id="playerGender">
+                        <option value="male">Male</option>
+                        <option value="female">Female</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Payment</label>
+                    <select id="playerPayment">
+                        <option value="unpaid">Unpaid</option>
+                        <option value="paid">Paid</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Attending</label>
+                    <select id="playerAttendance">
+                        <option value="yes">Yes</option>
+                        <option value="no">No</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button onclick="closePlayerModal()" class="cancel-btn">Cancel</button>
+                <button onclick="savePlayer()" class="save-btn">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="courtAssignModal" class="modal">
+        <div class="modal-content compact">
+            <div class="modal-header">
+                <h3>Assign Court</h3>
+                <button class="close-btn" onclick="closeCourtModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="court-buttons">
+                    <button class="court-btn" data-court="1">1</button>
+                    <button class="court-btn priority" data-court="2">2</button>
+                    <button class="court-btn priority" data-court="3">3</button>
+                    <button class="court-btn priority" data-court="4">4</button>
+                    <button class="court-btn" data-court="5">5</button>
+                </div>
+                <div class="action-buttons">
+                    <button onclick="clearCourtAssignment()" class="clear-btn">Clear</button>
+                    <button onclick="autoAssignSingleCourt()" class="auto-btn">Auto</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
