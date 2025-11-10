@@ -71,7 +71,6 @@ function initEventListeners() {
         document.getElementById('playerLevel').value = 'low';
         document.getElementById('playerGender').value = 'male';
         document.getElementById('playerPayment').value = 'unpaid';
-        document.getElementById('playerAttendance').value = 'yes';
         openPlayerModal();
     });
     document.getElementById('clearAllPlayersBtn').addEventListener('click', clearAllPlayers);
@@ -170,8 +169,7 @@ function goToSchedulePage() {
         return;
     }
     const players = getCurrentPlayers();
-    const attendingPlayers = players.filter(p => p.attendance === 'yes');
-    if (attendingPlayers.length < 2) {
+    if (players.length < 2) {
         alert('Need at least 2 players to create schedule');
         return;
     }
@@ -188,10 +186,21 @@ function updatePlayerList() {
         const paymentText = player.payment === 'paid' ? 'Paid' : 'Unpaid';
         const paymentClass = player.payment === 'paid' ? 'badge-paid' : 'badge-unpaid';
         const genderText = player.gender === 'male' ? 'M' : 'F';
-        const attendingText = player.attendance === 'yes' ? 'Attending' : 'Not Attending';
-        const attendingClass = player.attendance === 'yes' ? 'badge-attending' : 'badge-not-attending';
-        const item = `<div class="player-item"><div class="player-name">${player.name}</div><div class="player-info"><span class="info-badge ${levelClass}">${levelText}</span><span class="info-badge">${genderText}</span><span class="info-badge ${paymentClass}">${paymentText}</span><span class="info-badge ${attendingClass}">${attendingText}</span></div><div class="player-actions"><button class="edit-btn" onclick="editPlayer(${player.id})">Edit</button><button class="delete-btn" onclick="deletePlayer(${player.id})">Delete</button></div></div>`;
-        container.innerHTML += item;
+        const playerDiv = document.createElement('div');
+        playerDiv.className = 'player-item';
+        playerDiv.innerHTML = `
+            <div class="player-name">${player.name}</div>
+            <div class="player-info">
+                <span class="info-badge ${levelClass}">${levelText}</span>
+                <span class="info-badge">${genderText}</span>
+                <span class="info-badge ${paymentClass}">${paymentText}</span>
+            </div>
+            <div class="player-actions">
+                <button class="edit-btn" onclick="editPlayer('${player.id}')">Edit</button>
+                <button class="delete-btn" onclick="deletePlayer('${player.id}')">Delete</button>
+            </div>
+        `;
+        container.appendChild(playerDiv);
     });
 }
 
@@ -209,94 +218,126 @@ function savePlayer() {
     const level = document.getElementById('playerLevel').value;
     const gender = document.getElementById('playerGender').value;
     const payment = document.getElementById('playerPayment').value;
-    const attendance = document.getElementById('playerAttendance').value;
     if (!name) {
         alert('Please enter a name');
         return;
     }
     const players = getCurrentPlayers();
-    if (editingPlayerId !== null) {
+    if (editingPlayerId) {
         const player = players.find(p => p.id === editingPlayerId);
         if (player) {
             player.name = name;
             player.level = level;
             player.gender = gender;
             player.payment = payment;
-            player.attendance = attendance;
         }
     } else {
-        const newId = players.length > 0 ? Math.max(...players.map(p => p.id)) + 1 : 1;
-        players.push({id: newId, name: name, level: level, gender: gender, payment: payment, attendance: attendance});
+        const newPlayer = {
+            id: Date.now().toString(),
+            name: name,
+            level: level,
+            gender: gender,
+            payment: payment
+        };
+        players.push(newPlayer);
     }
     saveData();
     updatePlayerList();
     closePlayerModal();
 }
 
-function editPlayer(id) {
+function editPlayer(playerId) {
     const players = getCurrentPlayers();
-    const player = players.find(p => p.id === id);
-    if (!player) return;
-    editingPlayerId = id;
-    document.getElementById('modalTitle').textContent = 'Edit Player';
-    document.getElementById('playerName').value = player.name;
-    document.getElementById('playerLevel').value = player.level;
-    document.getElementById('playerGender').value = player.gender;
-    document.getElementById('playerPayment').value = player.payment;
-    document.getElementById('playerAttendance').value = player.attendance;
-    openPlayerModal();
+    const player = players.find(p => p.id === playerId);
+    if (player) {
+        editingPlayerId = playerId;
+        document.getElementById('modalTitle').textContent = 'Edit Player';
+        document.getElementById('playerName').value = player.name;
+        document.getElementById('playerLevel').value = player.level;
+        document.getElementById('playerGender').value = player.gender;
+        document.getElementById('playerPayment').value = player.payment;
+        openPlayerModal();
+    }
 }
 
-function deletePlayer(id) {
-    if (confirm('Delete this player?')) {
+function deletePlayer(playerId) {
+    if (confirm('Delete this player? This will also clear their schedules.')) {
         const players = getCurrentPlayers();
-        const index = players.findIndex(p => p.id === id);
-        if (index > -1) {
+        const index = players.findIndex(p => p.id === playerId);
+        if (index !== -1) {
             players.splice(index, 1);
+            const currentSchedule = getCurrentSchedule();
+            Object.keys(currentSchedule).forEach(key => {
+                if (key.startsWith(playerId + '-')) {
+                    delete currentSchedule[key];
+                }
+                if (key.startsWith(playerId + '_locked-')) {
+                    delete currentSchedule[key];
+                }
+            });
+            saveData();
+            updatePlayerList();
+            updateScheduleTable();
         }
-        saveData();
-        updatePlayerList();
     }
 }
 
 function updateScheduleTable() {
     const endTime = document.getElementById('endTimeSelect').value;
     const slots = endTime === '21:30' ? extendedTimeSlots : timeSlots;
-    let headerHtml = '<th>Player</th>';
+    const players = getCurrentPlayers();
+    let headerHtml = '<th>Players</th>';
     slots.forEach(slot => {
         headerHtml += `<th>${slot}</th>`;
     });
     document.getElementById('scheduleHeader').innerHTML = headerHtml;
-    const tbody = document.getElementById('scheduleBody');
-    tbody.innerHTML = '';
     const currentSchedule = getCurrentSchedule();
-    const players = getCurrentPlayers();
-    const attendingPlayers = players.filter(p => p.attendance === 'yes');
-    attendingPlayers.forEach(player => {
-        const paymentDot = player.payment === 'paid' 
-            ? '<span class="payment-dot"></span>' 
-            : '';
-        let rowHtml = `<td><span class="player-name-cell">${player.name}${paymentDot}</span></td>`;
+    let bodyHtml = '';
+    players.forEach(player => {
+        const paymentDot = player.payment === 'paid' ? '<span class="payment-dot"></span>' : '';
+        bodyHtml += `<tr>
+            <td><span class="player-name-cell">${player.name}${paymentDot}</span></td>`;
         slots.forEach(slot => {
             const cellKey = `${player.id}-${slot}`;
-            const value = currentSchedule[cellKey] || '';
-            const isLocked = currentSchedule[`${cellKey}_locked`] || false;
-            const courtClass = value ? `assigned-${value}` : '';
-            const displayValue = value || '—';
-            rowHtml += `<td class="court-cell ${courtClass} ${isLocked ? 'locked' : ''} ${!value ? 'rest' : ''}" data-player="${player.id}" data-slot="${slot}" onclick="selectCourtCell(this, ${player.id}, '${slot}')">${displayValue}</td>`;
+            const lockedKey = `${player.id}_locked-${slot}`;
+            const court = currentSchedule[cellKey];
+            const isLocked = currentSchedule[lockedKey];
+            let cellClass = 'court-cell';
+            let cellContent = '';
+            if (court) {
+                cellClass += ` assigned-${court}`;
+                cellContent = court.toString();
+            } else {
+                cellContent = '-';
+                cellClass += ' rest';
+            }
+            if (isLocked) {
+                cellClass += ' locked';
+            }
+            bodyHtml += `<td class="${cellClass}" onclick="openCourtAssignment('${player.id}', '${slot}')">${cellContent}</td>`;
         });
-        tbody.innerHTML += `<tr>${rowHtml}</tr>`;
+        bodyHtml += '</tr>';
     });
+    document.getElementById('scheduleBody').innerHTML = bodyHtml;
 }
 
-function selectCourtCell(cell, playerId, slot) {
-    selectedCell = {playerId, slot, element: cell};
-    openCourtModal();
+function updatePlayerCount() {
+    const players = getCurrentPlayers();
+    document.getElementById('playerCount').textContent = `${players.length} players`;
 }
 
-function openCourtModal() {
+function openCourtAssignment(playerId, slot) {
+    selectedCell = {playerId, slot};
+    const currentSchedule = getCurrentSchedule();
+    const cellKey = `${playerId}-${slot}`;
+    const currentCourt = currentSchedule[cellKey];
+    document.querySelectorAll('.court-btn').forEach(btn => {
+        btn.classList.remove('selected');
+        if (parseInt(btn.dataset.court) === currentCourt) {
+            btn.classList.add('selected');
+        }
+    });
     document.getElementById('courtAssignModal').classList.add('active');
-    document.querySelectorAll('.court-btn').forEach(btn => btn.classList.remove('selected'));
 }
 
 function closeCourtModal() {
@@ -304,75 +345,27 @@ function closeCourtModal() {
     selectedCell = null;
 }
 
-function assignCourtToCell(courtNumber) {
+function assignCourtToCell(court) {
     if (!selectedCell) return;
+    const {playerId, slot} = selectedCell;
     const currentSchedule = getCurrentSchedule();
-    const cellKey = `${selectedCell.playerId}-${selectedCell.slot}`;
-    currentSchedule[cellKey] = courtNumber;
-    currentSchedule[`${cellKey}_locked`] = true;
-    setCurrentSchedule(currentSchedule);
+    const cellKey = `${playerId}-${slot}`;
+    const lockedKey = `${playerId}_locked-${slot}`;
+    currentSchedule[cellKey] = court;
+    currentSchedule[lockedKey] = true;
     saveData();
+    updateScheduleTable();
     closeCourtModal();
-    startAutoSchedule();
-}
-
-function autoCompleteCourtAssignment(assignedPlayerId, slot, court) {
-    const players = getCurrentPlayers();
-    const attendingPlayers = players.filter(p => p.attendance === 'yes');
-    const currentSchedule = getCurrentSchedule();
-    const playersInCourt = getPlayersInCourt(court, slot);
-    if (playersInCourt.length >= 4) return;
-    const neededPlayers = 4 - playersInCourt.length;
-    const assignedPlayer = players.find(p => p.id === assignedPlayerId);
-    if (!assignedPlayer) return;
-    const availablePlayers = attendingPlayers.filter(p => {
-        if (playersInCourt.includes(p.id)) return false;
-        const cellKey = `${p.id}-${slot}`;
-        return !currentSchedule[cellKey];
-    });
-    if (availablePlayers.length === 0) return;
-    const playerStats = getPlayerStats(slot);
-    availablePlayers.sort((a, b) => {
-        const statsA = playerStats[a.id] || {totalRests: 0, playCount: 0, lastSlotWasRest: false};
-        const statsB = playerStats[b.id] || {totalRests: 0, playCount: 0, lastSlotWasRest: false};
-        if (statsA.lastSlotWasRest && !statsB.lastSlotWasRest) return -1;
-        if (!statsA.lastSlotWasRest && statsB.lastSlotWasRest) return 1;
-        if (statsA.playCount !== statsB.playCount) return statsA.playCount - statsB.playCount;
-        return statsB.totalRests - statsA.totalRests;
-    });
-    let selectedPlayers = [];
-    const preferredGender = assignedPlayer.gender === 'male' ? 'female' : 'male';
-    const oppositeGender = availablePlayers.filter(p => p.gender === preferredGender);
-    const sameGender = availablePlayers.filter(p => p.gender === assignedPlayer.gender);
-    const mixedDoubleTarget = Math.min(Math.floor(neededPlayers / 2), oppositeGender.length);
-    for (let i = 0; i < mixedDoubleTarget; i++) {
-        selectedPlayers.push(oppositeGender[i]);
-    }
-    const remainingNeeded = neededPlayers - selectedPlayers.length;
-    for (let i = 0; i < Math.min(remainingNeeded, sameGender.length); i++) {
-        selectedPlayers.push(sameGender[i]);
-    }
-    if (selectedPlayers.length < neededPlayers) {
-        const remaining = availablePlayers.filter(p => !selectedPlayers.includes(p));
-        for (let i = 0; i < Math.min(neededPlayers - selectedPlayers.length, remaining.length); i++) {
-            selectedPlayers.push(remaining[i]);
-        }
-    }
-    selectedPlayers.forEach(player => {
-        const cellKey = `${player.id}-${slot}`;
-        currentSchedule[cellKey] = court;
-    });
-    setCurrentSchedule(currentSchedule);
-    saveData();
 }
 
 function clearCourtAssignment() {
     if (!selectedCell) return;
+    const {playerId, slot} = selectedCell;
     const currentSchedule = getCurrentSchedule();
-    const cellKey = `${selectedCell.playerId}-${selectedCell.slot}`;
+    const cellKey = `${playerId}-${slot}`;
+    const lockedKey = `${playerId}_locked-${slot}`;
     delete currentSchedule[cellKey];
-    delete currentSchedule[`${cellKey}_locked`];
-    setCurrentSchedule(currentSchedule);
+    delete currentSchedule[lockedKey];
     saveData();
     updateScheduleTable();
     closeCourtModal();
@@ -381,81 +374,55 @@ function clearCourtAssignment() {
 function autoAssignSingleCourt() {
     if (!selectedCell) return;
     const {playerId, slot} = selectedCell;
-    const players = getCurrentPlayers();
-    const player = players.find(p => p.id === playerId);
-    if (!player) {
-        closeCourtModal();
-        return;
-    }
     const currentSchedule = getCurrentSchedule();
-    const cellKey = `${playerId}-${slot}`;
-    if (currentSchedule[cellKey]) {
-        delete currentSchedule[cellKey];
-        delete currentSchedule[`${cellKey}_locked`];
-    }
-    const courtNumber = getOptimalCourtForPlayer(playerId, slot);
-    if (courtNumber) {
-        currentSchedule[cellKey] = courtNumber;
-        setCurrentSchedule(currentSchedule);
-        saveData();
-        autoCompleteCourtAssignment(playerId, slot, courtNumber);
-        updateScheduleTable();
-        closeCourtModal();
-    } else {
-        setCurrentSchedule(currentSchedule);
-        saveData();
-        updateScheduleTable();
-        closeCourtModal();
-        alert('Cannot assign court - all courts are full');
-    }
-}
-
-function getOptimalCourtForPlayer(playerId, slot) {
     const players = getCurrentPlayers();
-    const player = players.find(p => p.id === playerId);
-    if (!player) return null;
-    const courtUsageStats = getCourtUsageStats();
-    const availableCourts = [];
-    courts.forEach(court => {
-        const playersInCourt = getPlayersInCourt(court, slot);
-        if (playersInCourt.length < 4) {
-            availableCourts.push(court);
-        }
-    });
-    if (availableCourts.length === 0) return null;
-    availableCourts.sort((a, b) => {
-        const usageA = courtUsageStats[a] || 0;
-        const usageB = courtUsageStats[b] || 0;
-        if (usageA !== usageB) return usageA - usageB;
-        if (player.level === 'high') {
-            if (priorityCourts.includes(a) && !priorityCourts.includes(b)) return -1;
-            if (!priorityCourts.includes(a) && priorityCourts.includes(b)) return 1;
-        }
-        return 0;
-    });
-    return availableCourts[0];
-}
-
-function getPlayersInCourt(court, slot) {
-    const currentSchedule = getCurrentSchedule();
-    const playersInCourt = [];
+    const courtOccupancy = {};
+    courts.forEach(c => courtOccupancy[c] = []);
     Object.keys(currentSchedule).forEach(key => {
         if (key.includes(`-${slot}`) && !key.includes('_locked')) {
-            if (currentSchedule[key] === court) {
-                const playerId = parseInt(key.split('-')[0]);
-                if (!isNaN(playerId)) {
-                    playersInCourt.push(playerId);
-                }
+            const [pId] = key.split('-');
+            const court = currentSchedule[key];
+            if (court && !courtOccupancy[court].includes(pId)) {
+                courtOccupancy[court].push(pId);
             }
         }
     });
-    return playersInCourt;
-}
-
-function updatePlayerCount() {
-    const players = getCurrentPlayers();
-    const attendingPlayers = players.filter(p => p.attendance === 'yes');
-    document.getElementById('playerCount').textContent = `${attendingPlayers.length} players`;
+    let selectedCourt = null;
+    const player = players.find(p => p.id === playerId);
+    if (!player) return;
+    for (const court of priorityCourts) {
+        const occupancy = courtOccupancy[court];
+        if (occupancy.length < 4 && !occupancy.includes(playerId)) {
+            const courtPlayers = occupancy.map(id => players.find(p => p.id === id));
+            const maleCount = courtPlayers.filter(p => p && p.gender === 'male').length;
+            const femaleCount = courtPlayers.filter(p => p && p.gender === 'female').length;
+            if (player.gender === 'male' && maleCount < 2) {
+                selectedCourt = court;
+                break;
+            } else if (player.gender === 'female' && femaleCount < 2) {
+                selectedCourt = court;
+                break;
+            }
+        }
+    }
+    if (!selectedCourt) {
+        for (const court of courts) {
+            const occupancy = courtOccupancy[court];
+            if (occupancy.length < 4 && !occupancy.includes(playerId)) {
+                selectedCourt = court;
+                break;
+            }
+        }
+    }
+    if (selectedCourt) {
+        const cellKey = `${playerId}-${slot}`;
+        currentSchedule[cellKey] = selectedCourt;
+        saveData();
+        updateScheduleTable();
+        closeCourtModal();
+    } else {
+        alert('No available court for this player in this slot');
+    }
 }
 
 function startAutoSchedule() {
@@ -463,35 +430,28 @@ function startAutoSchedule() {
     const slots = endTime === '21:30' ? extendedTimeSlots : timeSlots;
     const players = getCurrentPlayers();
     const currentSchedule = getCurrentSchedule();
-    const attendingPlayers = players.filter(p => p.attendance === 'yes');
-    if (attendingPlayers.length < 2) {
-        alert('Need at least 2 attending players to auto-schedule');
-        return;
-    }
     Object.keys(currentSchedule).forEach(key => {
-        if (!key.includes('_locked') && !currentSchedule[`${key}_locked`]) {
+        if (!key.includes('_locked')) {
             delete currentSchedule[key];
         }
     });
     slots.forEach(slot => {
-        completePartialAssignments(slot, attendingPlayers);
-        autoAssignSlot(slot, attendingPlayers);
+        autoFillPartialSlots(slot, players);
+        autoAssignSlot(slot, players);
     });
-    setCurrentSchedule(currentSchedule);
     saveData();
     updateScheduleTable();
 }
 
-function completePartialAssignments(slot, attendingPlayers) {
+function autoFillPartialSlots(slot, allPlayers) {
     const currentSchedule = getCurrentSchedule();
     const courtOccupancy = {};
     courts.forEach(c => courtOccupancy[c] = []);
     Object.keys(currentSchedule).forEach(key => {
         if (key.includes(`-${slot}`) && !key.includes('_locked')) {
-            const playerId = parseInt(key.split('-')[0]);
+            const [playerId] = key.split('-');
             const court = currentSchedule[key];
-            if (!isNaN(playerId) && court) {
-                if (!courtOccupancy[court]) courtOccupancy[court] = [];
+            if (court && !courtOccupancy[court].includes(playerId)) {
                 courtOccupancy[court].push(playerId);
             }
         }
@@ -500,7 +460,7 @@ function completePartialAssignments(slot, attendingPlayers) {
         const playersInCourt = courtOccupancy[court];
         if (playersInCourt.length > 0 && playersInCourt.length < 4) {
             const neededPlayers = 4 - playersInCourt.length;
-            const availablePlayers = attendingPlayers.filter(p => {
+            const availablePlayers = allPlayers.filter(p => {
                 if (playersInCourt.includes(p.id)) return false;
                 const cellKey = `${p.id}-${slot}`;
                 if (currentSchedule[cellKey]) return false;
@@ -524,10 +484,10 @@ function completePartialAssignments(slot, attendingPlayers) {
     });
 }
 
-function autoAssignSlot(slot, attendingPlayers) {
+function autoAssignSlot(slot, allPlayers) {
     const currentSchedule = getCurrentSchedule();
     const playerStats = getPlayerStats(slot);
-    const availablePlayers = attendingPlayers.filter(p => {
+    const availablePlayers = allPlayers.filter(p => {
         const cellKey = `${p.id}-${slot}`;
         if (currentSchedule[cellKey]) return false;
         return true;
@@ -672,17 +632,15 @@ function getPlayerStats(currentSlot) {
     for (let i = 0; i < currentIndex; i++) {
         const slot = slots[i];
         players.forEach(player => {
-            if (player.attendance === 'yes') {
-                const cellKey = `${player.id}-${slot}`;
-                if (currentSchedule[cellKey]) {
-                    stats[player.id].playCount++;
-                    stats[player.id].consecutiveRests = 0;
-                    stats[player.id].lastSlotWasRest = false;
-                } else {
-                    stats[player.id].totalRests++;
-                    stats[player.id].consecutiveRests++;
-                    stats[player.id].lastSlotWasRest = true;
-                }
+            const cellKey = `${player.id}-${slot}`;
+            if (currentSchedule[cellKey]) {
+                stats[player.id].playCount++;
+                stats[player.id].consecutiveRests = 0;
+                stats[player.id].lastSlotWasRest = false;
+            } else {
+                stats[player.id].totalRests++;
+                stats[player.id].consecutiveRests++;
+                stats[player.id].lastSlotWasRest = true;
             }
         });
     }
