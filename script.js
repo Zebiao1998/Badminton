@@ -350,6 +350,20 @@ function assignCourtToCell(court) {
     const {playerId, slot} = selectedCell;
     const currentSchedule = getCurrentSchedule();
     const cellKey = `${playerId}-${slot}`;
+    const currentCourt = currentSchedule[cellKey];
+    let courtCount = 0;
+    Object.keys(currentSchedule).forEach(key => {
+        if (key.includes(`-${slot}`) && !key.includes('_locked')) {
+            const [pId] = key.split('-');
+            if (currentSchedule[key] === court && pId !== playerId) {
+                courtCount++;
+            }
+        }
+    });
+    if (courtCount >= 4) {
+        alert(`Court ${court} is full (4 players maximum)`);
+        return;
+    }
     const lockedKey = `${playerId}_locked-${slot}`;
     currentSchedule[cellKey] = court;
     currentSchedule[lockedKey] = true;
