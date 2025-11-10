@@ -344,16 +344,6 @@ h2 {
     color: #991b1b;
 }
 
-.badge-attending {
-    background: #e0e7ff;
-    color: #4338ca;
-}
-
-.badge-not-attending {
-    background: #f3f4f6;
-    color: #9ca3af;
-}
-
 .player-actions {
     display: flex;
     gap: 8px;
@@ -410,7 +400,7 @@ h2 {
 .schedule-wrapper {
     background: white;
     border-radius: 12px;
-    padding: clamp(8px, 2vw, 10px);
+    padding: 0;
     box-shadow: 0 2px 8px rgba(0,0,0,0.08);
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -443,13 +433,21 @@ h2 {
 
 .schedule-table thead th:first-child {
     text-align: left;
-    padding-left: clamp(8px, 2vw, 12px);
+    padding-left: clamp(10px, 2.5vw, 12px);
+    padding-right: clamp(10px, 2.5vw, 12px);
     border-radius: 8px 0 0 0;
-    min-width: 80px;
+    min-width: 90px;
+    position: sticky;
+    left: 0;
+    z-index: 20;
 }
 
 .schedule-table thead th:last-child {
     border-radius: 0 8px 0 0;
+}
+
+.schedule-table tbody tr {
+    transition: background-color 0.15s ease;
 }
 
 .schedule-table tbody td {
@@ -457,19 +455,22 @@ h2 {
     text-align: center;
     border-bottom: 1px solid #f1f5f9;
     font-size: clamp(0.75rem, 2vw, 0.85rem);
+    background: white;
 }
 
 .schedule-table tbody td:first-child {
     text-align: left;
     font-weight: 600;
     color: #4a5568;
-    background: #f8fafc;
+    background: white;
     position: sticky;
     left: 0;
     z-index: 5;
     white-space: nowrap;
-    padding-right: clamp(8px, 2vw, 12px);
-    min-width: 80px;
+    padding-left: clamp(10px, 2.5vw, 12px);
+    padding-right: clamp(10px, 2.5vw, 12px);
+    min-width: 90px;
+    border-right: 2px solid #e2e8f0;
 }
 
 .court-cell {
@@ -727,7 +728,6 @@ h2 {
     color: white;
 }
 
-/* Responsive adjustments for different screen sizes */
 @media (max-width: 390px) {
     html {
         font-size: 14px;
@@ -756,7 +756,6 @@ h2 {
     }
 }
 
-/* Landscape mode adjustments */
 @media (max-height: 600px) and (orientation: landscape) {
     .mobile-container {
         max-width: 100%;
@@ -778,7 +777,6 @@ h2 {
     }
 }
 
-/* High resolution screens */
 @media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
     .court-cell {
         font-weight: 500;
